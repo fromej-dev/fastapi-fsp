@@ -1,7 +1,6 @@
 """Filter engine with strategy pattern for operator handling."""
 
 import re
-import warnings
 from datetime import date, datetime, time
 from typing import Any, Callable, Dict, List, Optional
 
@@ -28,15 +27,8 @@ from fastapi_fsp.models import Filter, FilterOperator, OrFilterGroup
 FilterStrategyFn = Callable[[ColumnElement[Any], str, Optional[type]], Optional[Any]]
 
 
-UNKNOWN_FIELD_WARNING = (
-    "fastapi-fsp ignored an unknown {kind} field. In fastapi-fsp 1.0 unknown fields "
-    "will be rejected with HTTP 400 by default. Set strict_mode=True to opt in now, "
-    "or strict_mode=False to keep ignoring them and silence this warning."
-)
-
-
 def handle_unknown_field(
-    strict_mode: Optional[bool],
+    strict_mode: bool,
     kind: str,
     field_name: str,
     available: Any,
@@ -44,12 +36,7 @@ def handle_unknown_field(
     """
     React to a field name that matches no column.
 
-    ``strict_mode=True`` raises HTTP 400. ``None`` (not configured) skips the field
-    and emits a ``FutureWarning``, because the default becomes strict in 1.0.
-    ``False`` skips the field silently.
-
-    The warning text never contains the field name: it comes from the client, and
-    Python's warning registry keeps one entry per distinct message.
+    In strict mode this raises HTTP 400; otherwise the caller skips the field.
     """
     if strict_mode:
         label = "sort field" if kind == "sort" else "field"
@@ -59,8 +46,6 @@ def handle_unknown_field(
                 f"Unknown {label} '{field_name}'. Available fields: {', '.join(sorted(available))}"
             ),
         )
-    if strict_mode is None:
-        warnings.warn(UNKNOWN_FIELD_WARNING.format(kind=kind), FutureWarning, stacklevel=2)
 
 
 def _coerce_value(column: ColumnElement[Any], raw: str, pytype: Optional[type] = None) -> Any:
@@ -357,13 +342,13 @@ class FilterEngine:
     Custom strategies can be registered to extend or override operators.
     """
 
-    def __init__(self, strict_mode: Optional[bool] = None):
+    def __init__(self, strict_mode: bool = True):
         """
         Initialize FilterEngine.
 
         Args:
-            strict_mode: True raises HTTP 400 for unknown fields, False skips them,
-                None (default) skips them with a FutureWarning
+            strict_mode: If True (default), raise HTTP 400 for unknown fields;
+                if False, skip them
         """
         self.strict_mode = strict_mode
         self.search_backend: str = "ilike"

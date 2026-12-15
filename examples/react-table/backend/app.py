@@ -83,8 +83,8 @@ with Session(engine) as _session:
 
 app = FastAPI(title="fastapi-fsp React table example")
 
-# Reject unknown filter or sort fields with a 400 instead of ignoring them.
-config = FSPConfig(strict_mode=True, max_per_page=100)
+# Unknown filter or sort fields get a 400 (strict mode is the default).
+config = FSPConfig(max_per_page=100)
 fsp_dep = FSPManager.depends(config)
 
 

@@ -415,7 +415,7 @@ class FSPManager:
         sorting: Annotated[Optional[SortingQuery], Depends(_parse_sort)],
         pagination: Annotated[PaginationQuery, Depends(_parse_pagination)],
         or_filters: Annotated[Optional[List[OrFilterGroup]], Depends(_parse_search)],
-        strict_mode: Optional[bool] = None,
+        strict_mode: bool = True,
         use_window_function: Optional[bool] = None,
     ):
         """
@@ -427,9 +427,8 @@ class FSPManager:
             sorting: Sorting configuration
             pagination: Pagination configuration
             or_filters: Parsed OR filter groups (from search params)
-            strict_mode: True raises HTTP 400 for unknown filter, search and sort fields.
-                False skips them. None (default) skips them with a FutureWarning;
-                the default becomes True in 1.0.
+            strict_mode: If True (default), raise HTTP 400 for unknown filter, search
+                and sort fields; if False, skip them
             use_window_function: Force PostgreSQL window function optimization on/off.
                 None = auto-detect (enabled for PostgreSQL, disabled for others).
         """
@@ -455,12 +454,12 @@ class FSPManager:
         )
 
     @property
-    def strict_mode(self) -> Optional[bool]:
-        """Get strict mode setting (None means not configured)."""
+    def strict_mode(self) -> bool:
+        """Get strict mode setting."""
         return self._filter_engine.strict_mode
 
     @strict_mode.setter
-    def strict_mode(self, value: Optional[bool]) -> None:
+    def strict_mode(self, value: bool) -> None:
         """Set strict mode on all engines."""
         self._filter_engine.strict_mode = value
         self._sort_engine.strict_mode = value

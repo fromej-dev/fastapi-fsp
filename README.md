@@ -426,13 +426,13 @@ from fastapi_fsp import FSPConfig, FSPManager, FSPPresets
 config = FSPConfig(
     max_per_page=500,
     default_per_page=25,
-    strict_mode=True,  # Raise errors for unknown fields
+    strict_mode=False,  # Ignore unknown fields instead of returning HTTP 400
     max_page=100,
     allow_deep_pagination=False,
 )
 
 # Or use presets
-config = FSPPresets.strict()  # strict_mode=True
+config = FSPPresets.strict()  # strict_mode=True (the default)
 config = FSPPresets.limited_pagination(max_page=50)  # Limit deep pagination
 config = FSPPresets.high_volume(max_per_page=500)  # High-volume APIs
 
@@ -534,21 +534,18 @@ config = FSPConfig(denied_fields=DEFAULT_DENIED_FIELDS | {"api_key", "token", "s
 
 ### Strict Mode
 
-`strict_mode` decides what happens to a filter, search or sort field that matches no column:
-
-| `strict_mode` | Unknown field |
-|---|---|
-| `True` | Rejected with HTTP 400 |
-| `False` | Ignored |
-| not set (default) | Ignored, and a `FutureWarning` is emitted |
+Strict mode is on by default: a filter, search or sort field that matches no column is rejected with HTTP 400, so a typo such as `?field=staus&operator=eq&value=active` fails loudly instead of returning every row.
 
 ```python
-# With strict_mode=True, this raises HTTP 400:
 # GET /heroes/?field=unknown_field&operator=eq&value=test
-# Error: "Unknown field 'unknown_field'. Available fields: age, id, name, secret_name"
+# HTTP 400: "Unknown field 'unknown_field'. Available fields: age, id, name, secret_name"
 ```
 
-Ignoring unknown fields means a typo such as `?field=staus&value=active` returns every row instead of an error. **The default will change to strict in 1.0.** Until then, setting `strict_mode` explicitly, to either value, silences the warning.
+To ignore unknown fields instead, as versions before 0.8 did, set `strict_mode=False`:
+
+```python
+fsp_dep = FSPManager.depends(FSPConfig(strict_mode=False))
+```
 <!-- --8<-- [end:configuration] -->
 
 ## Convenience Methods

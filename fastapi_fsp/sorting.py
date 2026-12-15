@@ -15,13 +15,13 @@ class SortEngine:
     Handles column resolution (including computed fields) and sort direction.
     """
 
-    def __init__(self, strict_mode: Optional[bool] = None):
+    def __init__(self, strict_mode: bool = True):
         """
         Initialize SortEngine.
 
         Args:
-            strict_mode: True raises HTTP 400 for unknown sort fields, False skips
-                them, None (default) skips them with a FutureWarning
+            strict_mode: If True (default), raise HTTP 400 for unknown sort fields;
+                if False, skip them
         """
         self.strict_mode = strict_mode
 

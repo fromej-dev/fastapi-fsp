@@ -1,6 +1,5 @@
 """Tests for SortEngine."""
 
-import warnings
 from typing import Optional
 
 import pytest
@@ -63,17 +62,14 @@ class TestSortEngine:
         se = SortEngine(strict_mode=False)
         query = select(SortTestModel)
         sorting = SortingQuery(sort_by="nonexistent", order=SortingOrder.ASC)
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            result = se.apply_sort(query, columns, sorting)
+        result = se.apply_sort(query, columns, sorting)
         assert "ORDER BY" not in str(result)
 
-    def test_unknown_field_unset_strict_mode_warns(self, columns):
+    def test_unknown_field_default_is_strict(self, columns):
         query = select(SortTestModel)
         sorting = SortingQuery(sort_by="nonexistent", order=SortingOrder.ASC)
-        with pytest.warns(FutureWarning, match="unknown sort field"):
-            result = SortEngine().apply_sort(query, columns, sorting)
-        assert "ORDER BY" not in str(result)
+        with pytest.raises(HTTPException):
+            SortEngine().apply_sort(query, columns, sorting)
 
     def test_unknown_field_strict(self, columns):
         se = SortEngine(strict_mode=True)

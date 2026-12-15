@@ -1,6 +1,5 @@
 """Tests for filtering on computed fields (hybrid_property, etc.)."""
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -193,19 +192,15 @@ class TestComputedFieldFiltering:
         assert len(data) == 1
         assert data[0]["full_name"] == "Spider-Man"
 
-    def test_filter_unknown_field_non_strict_mode(self, session: Session, client: TestClient):
-        """Test that unknown fields are silently skipped in non-strict mode."""
+    def test_filter_unknown_field_rejected_by_default(self, session: Session, client: TestClient):
+        """Unknown fields get HTTP 400 because strict mode is the default."""
         hero_1 = Hero(name="Spider", secret_name="Man")
         session.add(hero_1)
         session.commit()
 
-        # Filter by non-existent field - should be silently skipped
-        with pytest.warns(FutureWarning, match="unknown filter field"):
-            response = client.get("/heroes/?field=nonexistent_field&operator=eq&value=test")
-        assert response.status_code == 200
-        data = response.json()["data"]
-        # All heroes should be returned since filter is skipped
-        assert len(data) == 1
+        response = client.get("/heroes/?field=nonexistent_field&operator=eq&value=test")
+        assert response.status_code == 400
+        assert "nonexistent_field" in response.json()["detail"]
 
     def test_meta_includes_computed_field_filters(self, session: Session, client: TestClient):
         """Test that response meta includes the computed field filter info."""

@@ -156,7 +156,7 @@ class TestDependsSettings:
 
     def test_strict_mode_from_config(self):
         assert self._build(FSPConfig(strict_mode=True)).strict_mode is True
-        assert self._build(FSPConfig()).strict_mode is None
+        assert self._build(FSPConfig()).strict_mode is True
 
     def test_search_backend_from_config(self):
         from fastapi_fsp import SearchBackend
@@ -371,17 +371,15 @@ class TestFieldConfigValidation:
 
 
 class TestStrictModeDefault:
-    """strict_mode unset warns about the 1.0 default; False is silent (#22)."""
+    """Strict mode is the default; strict_mode=False opts out (#22)."""
 
-    def test_unset_warns_and_ignores_unknown_field(self, engine):
+    def test_default_rejects_unknown_fields(self, engine):
         client = make_client(engine, FSPConfig())
-        with pytest.warns(FutureWarning, match="unknown filter field"):
-            response = client.get("/accounts?field=nope&operator=eq&value=1")
-        assert response.status_code == 200
+        assert client.get("/accounts?field=nope&operator=eq&value=1").status_code == 400
+        assert client.get("/accounts?sort_by=nope").status_code == 400
+        assert client.get("/accounts?search=x&search_fields=nope").status_code == 400
 
-    def test_explicit_false_is_silent(self, engine):
+    def test_explicit_false_ignores_unknown_fields(self, engine):
         client = make_client(engine, FSPConfig(strict_mode=False))
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            response = client.get("/accounts?field=nope&operator=eq&value=1&sort_by=nope")
+        response = client.get("/accounts?field=nope&operator=eq&value=1&sort_by=nope")
         assert response.status_code == 200
