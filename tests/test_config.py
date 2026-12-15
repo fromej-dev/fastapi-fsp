@@ -15,7 +15,7 @@ class TestFSPConfig:
         assert config.default_per_page == 10
         assert config.default_page == 1
         assert config.min_per_page == 1
-        assert config.strict_mode is False
+        assert config.strict_mode is True
         assert config.allow_deep_pagination is True
         assert config.max_page is None
 
@@ -115,7 +115,7 @@ class TestFSPPresets:
         config = FSPPresets.default()
         assert config.max_per_page == 100
         assert config.default_per_page == 10
-        assert config.strict_mode is False
+        assert config.strict_mode is True
 
     def test_strict_preset(self):
         """Test strict preset."""

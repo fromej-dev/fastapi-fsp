@@ -65,6 +65,12 @@ class TestSortEngine:
         result = se.apply_sort(query, columns, sorting)
         assert "ORDER BY" not in str(result)
 
+    def test_unknown_field_default_is_strict(self, columns):
+        query = select(SortTestModel)
+        sorting = SortingQuery(sort_by="nonexistent", order=SortingOrder.ASC)
+        with pytest.raises(HTTPException):
+            SortEngine().apply_sort(query, columns, sorting)
+
     def test_unknown_field_strict(self, columns):
         se = SortEngine(strict_mode=True)
         query = select(SortTestModel)

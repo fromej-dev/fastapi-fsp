@@ -27,6 +27,27 @@ from fastapi_fsp.models import Filter, FilterOperator, OrFilterGroup
 FilterStrategyFn = Callable[[ColumnElement[Any], str, Optional[type]], Optional[Any]]
 
 
+def handle_unknown_field(
+    strict_mode: bool,
+    kind: str,
+    field_name: str,
+    available: Any,
+) -> None:
+    """
+    React to a field name that matches no column.
+
+    In strict mode this raises HTTP 400; otherwise the caller skips the field.
+    """
+    if strict_mode:
+        label = "sort field" if kind == "sort" else "field"
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Unknown {label} '{field_name}'. Available fields: {', '.join(sorted(available))}"
+            ),
+        )
+
+
 def _coerce_value(column: ColumnElement[Any], raw: str, pytype: Optional[type] = None) -> Any:
     """
     Coerce raw string value to column's Python type.
@@ -321,12 +342,13 @@ class FilterEngine:
     Custom strategies can be registered to extend or override operators.
     """
 
-    def __init__(self, strict_mode: bool = False):
+    def __init__(self, strict_mode: bool = True):
         """
         Initialize FilterEngine.
 
         Args:
-            strict_mode: If True, raise errors for unknown fields
+            strict_mode: If True (default), raise HTTP 400 for unknown fields;
+                if False, skip them
         """
         self.strict_mode = strict_mode
         self.search_backend: str = "ilike"
@@ -439,12 +461,7 @@ class FilterEngine:
                 column = self.get_entity_attribute(query, f.field)
 
             if column is None:
-                if self.strict_mode:
-                    available = ", ".join(sorted(columns_map.keys()))
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Unknown field '{f.field}'. Available fields: {available}",
-                    )
+                handle_unknown_field(self.strict_mode, "filter", f.field, columns_map.keys())
                 continue
 
             pytype = self.get_column_type(column)
@@ -492,12 +509,7 @@ class FilterEngine:
                     column = self.get_entity_attribute(query, f.field)
 
                 if column is None:
-                    if self.strict_mode:
-                        available = ", ".join(sorted(columns_map.keys()))
-                        raise HTTPException(
-                            status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Unknown field '{f.field}'. Available fields: {available}",
-                        )
+                    handle_unknown_field(self.strict_mode, "search", f.field, columns_map.keys())
                     continue
 
                 pytype = self.get_column_type(column)
@@ -530,8 +542,10 @@ class FilterEngine:
             col = columns_map.get(f.field)
             if col is None:
                 col = self.get_entity_attribute(query, f.field)
-            if col is not None:
-                columns.append(col)
+            if col is None:
+                handle_unknown_field(self.strict_mode, "search", f.field, columns_map.keys())
+                continue
+            columns.append(col)
         return columns
 
     def apply_search_optimized(

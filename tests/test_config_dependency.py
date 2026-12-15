@@ -156,7 +156,7 @@ class TestDependsSettings:
 
     def test_strict_mode_from_config(self):
         assert self._build(FSPConfig(strict_mode=True)).strict_mode is True
-        assert self._build(FSPConfig()).strict_mode is False
+        assert self._build(FSPConfig()).strict_mode is True
 
     def test_search_backend_from_config(self):
         from fastapi_fsp import SearchBackend
@@ -368,3 +368,18 @@ class TestFieldConfigValidation:
         assert config.allows_filter("email")
         assert not config.allows_filter("password")
         assert not config.allows_search("secret")
+
+
+class TestStrictModeDefault:
+    """Strict mode is the default; strict_mode=False opts out (#22)."""
+
+    def test_default_rejects_unknown_fields(self, engine):
+        client = make_client(engine, FSPConfig())
+        assert client.get("/accounts?field=nope&operator=eq&value=1").status_code == 400
+        assert client.get("/accounts?sort_by=nope").status_code == 400
+        assert client.get("/accounts?search=x&search_fields=nope").status_code == 400
+
+    def test_explicit_false_ignores_unknown_fields(self, engine):
+        client = make_client(engine, FSPConfig(strict_mode=False))
+        response = client.get("/accounts?field=nope&operator=eq&value=1&sort_by=nope")
+        assert response.status_code == 200

@@ -2,10 +2,9 @@
 
 from typing import Any, Optional
 
-from fastapi import HTTPException, status
 from sqlalchemy import ColumnCollection, ColumnElement, Select
 
-from fastapi_fsp.filters import FilterEngine
+from fastapi_fsp.filters import FilterEngine, handle_unknown_field
 from fastapi_fsp.models import SortingOrder, SortingQuery
 
 
@@ -16,12 +15,13 @@ class SortEngine:
     Handles column resolution (including computed fields) and sort direction.
     """
 
-    def __init__(self, strict_mode: bool = False):
+    def __init__(self, strict_mode: bool = True):
         """
         Initialize SortEngine.
 
         Args:
-            strict_mode: If True, raise errors for unknown sort fields
+            strict_mode: If True (default), raise HTTP 400 for unknown sort fields;
+                if False, skip them
         """
         self.strict_mode = strict_mode
 
@@ -55,14 +55,7 @@ class SortEngine:
             column = FilterEngine.get_entity_attribute(query, sorting.sort_by)
 
         if column is None:
-            if self.strict_mode:
-                available = ", ".join(sorted(columns_map.keys()))
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=(
-                        f"Unknown sort field '{sorting.sort_by}'. Available fields: {available}"
-                    ),
-                )
+            handle_unknown_field(self.strict_mode, "sort", sorting.sort_by, columns_map.keys())
             return query
 
         query = query.order_by(

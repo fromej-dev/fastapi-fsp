@@ -154,9 +154,8 @@ def test_async_full_operator_coverage(async_engine: AsyncEngine, client_async: T
         ]
     ) == {"Rusty-Man"}
 
-    # sort invalid column ignored
-    js = client.get("/heroes_async/?sort_by=unknown&order=asc").json()
-    assert js["meta"]["sort"] is not None  # request reflected
+    # unknown sort column rejected (strict mode is the default)
+    assert client.get("/heroes_async/?sort_by=unknown&order=asc").status_code == 400
 
     # malformed between should not filter out anything
     names = [
@@ -165,12 +164,8 @@ def test_async_full_operator_coverage(async_engine: AsyncEngine, client_async: T
     ]
     assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
 
-    # unknown field filter ignored
-    names = [
-        h["name"]
-        for h in client.get("/heroes_async/?field=unknown&operator=eq&value=x").json()["data"]
-    ]
-    assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
+    # unknown filter field rejected (strict mode is the default)
+    assert client.get("/heroes_async/?field=unknown&operator=eq&value=x").status_code == 400
 
     # pagination validation errors (422) and mismatched filter params (400)
     assert client.get("/heroes_async/?page=0").status_code == 422

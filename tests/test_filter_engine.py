@@ -13,7 +13,7 @@ from fastapi_fsp.filters import (
     _is_string_column,
     _split_values,
 )
-from fastapi_fsp.models import Filter, FilterOperator
+from fastapi_fsp.models import Filter, FilterOperator, OrFilterGroup
 from sqlalchemy import Column as SAColumn
 from sqlalchemy import Enum as SAEnum
 from sqlmodel import Field, SQLModel, create_engine, select
@@ -349,6 +349,44 @@ class TestFilterEngineApplyFilters:
         filters = [Filter(field="unknown", operator=FilterOperator.EQ, value="test")]
         result = engine.apply_filters(query, columns, filters)
         assert "unknown" not in str(result)
+
+    def test_default_is_strict(self, columns):
+        from fastapi import HTTPException
+
+        engine = FilterEngine()
+        assert engine.strict_mode is True
+        query = select(FilterTestModel)
+        groups = [
+            OrFilterGroup(
+                filters=[Filter(field="unknown", operator=FilterOperator.CONTAINS, value="x")]
+            )
+        ]
+        with pytest.raises(HTTPException):
+            engine.apply_or_filter_groups(query, columns, groups)
+
+    @pytest.mark.parametrize("backend", ["tsvector", "trigram"])
+    def test_optimized_search_handles_unknown_field(self, columns, backend):
+        query = select(FilterTestModel)
+        groups = [
+            OrFilterGroup(
+                filters=[
+                    Filter(field="name", operator=FilterOperator.CONTAINS, value="x"),
+                    Filter(field="unknown", operator=FilterOperator.CONTAINS, value="x"),
+                ]
+            )
+        ]
+        # Non-strict: the unknown column is dropped, the known one is still searched
+        result = FilterEngine(strict_mode=False).apply_search_optimized(
+            query, columns, groups, backend
+        )
+        assert "WHERE" in str(result)
+
+        from fastapi import HTTPException
+
+        with pytest.raises(HTTPException) as exc_info:
+            FilterEngine(strict_mode=True).apply_search_optimized(query, columns, groups, backend)
+        assert exc_info.value.status_code == 400
+        assert "unknown" in exc_info.value.detail
 
 
 class TestModuleFunctions:

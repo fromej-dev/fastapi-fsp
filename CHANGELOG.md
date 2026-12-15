@@ -7,6 +7,12 @@ breaking changes; they are called out under **Changed**.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** strict mode is now the default ([#22](https://github.com/fromej-dev/fastapi-fsp/issues/22)). A filter, search or sort field that matches no column returns HTTP 400 instead of being ignored. This applies to `FSPConfig`, `FSPManager` (including plain `Depends(FSPManager)`), `FilterEngine` and `SortEngine`. Set `strict_mode=False` to keep the old behaviour.
+
+### Fixed
+- With the `TSVECTOR` and `TRIGRAM` search backends, unknown `search_fields` were dropped silently even in strict mode. They now get HTTP 400, like the default backend.
+
 ## [0.7.1] - 2026-11-12
 
 ### Added

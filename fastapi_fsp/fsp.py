@@ -415,7 +415,7 @@ class FSPManager:
         sorting: Annotated[Optional[SortingQuery], Depends(_parse_sort)],
         pagination: Annotated[PaginationQuery, Depends(_parse_pagination)],
         or_filters: Annotated[Optional[List[OrFilterGroup]], Depends(_parse_search)],
-        strict_mode: bool = False,
+        strict_mode: bool = True,
         use_window_function: Optional[bool] = None,
     ):
         """
@@ -427,7 +427,8 @@ class FSPManager:
             sorting: Sorting configuration
             pagination: Pagination configuration
             or_filters: Parsed OR filter groups (from search params)
-            strict_mode: If True, raise errors for unknown fields instead of silently skipping
+            strict_mode: If True (default), raise HTTP 400 for unknown filter, search
+                and sort fields; if False, skip them
             use_window_function: Force PostgreSQL window function optimization on/off.
                 None = auto-detect (enabled for PostgreSQL, disabled for others).
         """

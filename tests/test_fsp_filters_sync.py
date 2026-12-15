@@ -121,9 +121,8 @@ def test_full_operator_coverage_sync(session: Session, client: TestClient):
         ]
     ) == {"Rusty-Man"}
 
-    # sort invalid column ignored (should not error)
-    js = client.get("/heroes/?sort_by=unknown&order=asc").json()
-    assert js["meta"]["sort"] is not None
+    # unknown sort column rejected (strict mode is the default)
+    assert client.get("/heroes/?sort_by=unknown&order=asc").status_code == 400
 
     # malformed between should not filter
     names = [
@@ -131,11 +130,8 @@ def test_full_operator_coverage_sync(session: Session, client: TestClient):
     ]
     assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
 
-    # unknown field filter ignored
-    names = [
-        h["name"] for h in client.get("/heroes/?field=unknown&operator=eq&value=x").json()["data"]
-    ]
-    assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
+    # unknown filter field rejected (strict mode is the default)
+    assert client.get("/heroes/?field=unknown&operator=eq&value=x").status_code == 400
 
     # validation and failure scenarios
     assert client.get("/heroes/?page=0").status_code == 422

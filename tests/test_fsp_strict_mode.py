@@ -118,13 +118,13 @@ def test_non_strict_mode_unknown_filter_field(session):
         session: Session = Depends(get_session),
         fsp: FSPManager = Depends(FSPManager),
     ):
-        # Non-strict mode is default
+        fsp.strict_mode = False
         query = select(HeroStrict)
         return fsp.generate_response(query, session)
 
     client = TestClient(app)
 
-    # Unknown field should be silently ignored in non-strict mode
+    # Unknown field is silently ignored in non-strict mode
     response = client.get("/heroes/?field=unknown_field&operator=eq&value=test")
     assert response.status_code == 200
     # Should return all heroes since filter is ignored
@@ -144,12 +144,13 @@ def test_non_strict_mode_unknown_sort_field(session):
         session: Session = Depends(get_session),
         fsp: FSPManager = Depends(FSPManager),
     ):
+        fsp.strict_mode = False
         query = select(HeroStrict)
         return fsp.generate_response(query, session)
 
     client = TestClient(app)
 
-    # Unknown sort field should be silently ignored in non-strict mode
+    # Unknown sort field is silently ignored in non-strict mode
     response = client.get("/heroes/?sort_by=unknown_field&order=asc")
     assert response.status_code == 200
     assert len(response.json()["data"]) == 3
@@ -235,3 +236,24 @@ def test_strict_mode_multiple_filters_with_one_invalid(session):
     )
     assert response.status_code == 400
     assert "invalid" in response.json()["detail"].lower()
+
+
+def test_strict_mode_is_default(session):
+    """Without any configuration, unknown filter and sort fields get HTTP 400."""
+    app = FastAPI()
+
+    def get_session():
+        yield session
+
+    @app.get("/heroes/", response_model=PaginatedResponse[HeroStrictPublic])
+    def read_heroes(
+        *,
+        session: Session = Depends(get_session),
+        fsp: FSPManager = Depends(FSPManager),
+    ):
+        assert fsp.strict_mode is True
+        return fsp.generate_response(select(HeroStrict), session)
+
+    client = TestClient(app)
+    assert client.get("/heroes/?field=unknown_field&operator=eq&value=x").status_code == 400
+    assert client.get("/heroes/?sort_by=unknown_field").status_code == 400
