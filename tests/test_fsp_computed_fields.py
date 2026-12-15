@@ -1,5 +1,6 @@
 """Tests for filtering on computed fields (hybrid_property, etc.)."""
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -199,7 +200,8 @@ class TestComputedFieldFiltering:
         session.commit()
 
         # Filter by non-existent field - should be silently skipped
-        response = client.get("/heroes/?field=nonexistent_field&operator=eq&value=test")
+        with pytest.warns(FutureWarning, match="unknown filter field"):
+            response = client.get("/heroes/?field=nonexistent_field&operator=eq&value=test")
         assert response.status_code == 200
         data = response.json()["data"]
         # All heroes should be returned since filter is skipped

@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -122,7 +123,8 @@ def test_full_operator_coverage_sync(session: Session, client: TestClient):
     ) == {"Rusty-Man"}
 
     # sort invalid column ignored (should not error)
-    js = client.get("/heroes/?sort_by=unknown&order=asc").json()
+    with pytest.warns(FutureWarning, match="unknown sort field"):
+        js = client.get("/heroes/?sort_by=unknown&order=asc").json()
     assert js["meta"]["sort"] is not None
 
     # malformed between should not filter
@@ -132,9 +134,9 @@ def test_full_operator_coverage_sync(session: Session, client: TestClient):
     assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
 
     # unknown field filter ignored
-    names = [
-        h["name"] for h in client.get("/heroes/?field=unknown&operator=eq&value=x").json()["data"]
-    ]
+    with pytest.warns(FutureWarning, match="unknown filter field"):
+        response = client.get("/heroes/?field=unknown&operator=eq&value=x")
+    names = [h["name"] for h in response.json()["data"]]
     assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
 
     # validation and failure scenarios

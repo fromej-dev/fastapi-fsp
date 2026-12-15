@@ -365,7 +365,8 @@ class TestApplyFilters:
         """Test apply_filters skips unknown fields in non-strict mode."""
         query = select(TestModel)
         filters = [Filter(field="unknown_field", operator=FilterOperator.EQ, value="test")]
-        result = fsp_manager._apply_filters(query, columns, filters)
+        with pytest.warns(FutureWarning, match="unknown filter field"):
+            result = fsp_manager._apply_filters(query, columns, filters)
         # Should not add WHERE clause for unknown field
         assert "unknown_field" not in str(result)
 

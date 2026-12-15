@@ -7,6 +7,15 @@ breaking changes; they are called out under **Changed**.
 
 ## [Unreleased]
 
+### Deprecated
+- Ignoring unknown filter, search and sort fields by default. When `strict_mode` is not set, an unknown field is still skipped but now emits a `FutureWarning`; in 1.0 the default becomes `strict_mode=True` (HTTP 400). Set `strict_mode=False` to keep the lenient behaviour without the warning ([#22](https://github.com/fromej-dev/fastapi-fsp/issues/22)).
+
+### Changed
+- `strict_mode` on `FSPConfig`, `FSPManager`, `FilterEngine` and `SortEngine` now defaults to `None` (not set) instead of `False`. It behaves like `False` apart from the warning.
+
+### Fixed
+- With the `TSVECTOR` and `TRIGRAM` search backends, unknown `search_fields` were dropped silently even in strict mode. They now get HTTP 400 in strict mode, like the default backend.
+
 ## [0.7.1] - 2026-11-12
 
 ### Added

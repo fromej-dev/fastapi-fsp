@@ -1,5 +1,6 @@
 """Tests for FilterEngine with strategy pattern."""
 
+import warnings
 from datetime import datetime
 from enum import StrEnum
 from typing import Optional
@@ -13,7 +14,7 @@ from fastapi_fsp.filters import (
     _is_string_column,
     _split_values,
 )
-from fastapi_fsp.models import Filter, FilterOperator
+from fastapi_fsp.models import Filter, FilterOperator, OrFilterGroup
 from sqlalchemy import Column as SAColumn
 from sqlalchemy import Enum as SAEnum
 from sqlmodel import Field, SQLModel, create_engine, select
@@ -347,8 +348,52 @@ class TestFilterEngineApplyFilters:
         engine = FilterEngine(strict_mode=False)
         query = select(FilterTestModel)
         filters = [Filter(field="unknown", operator=FilterOperator.EQ, value="test")]
-        result = engine.apply_filters(query, columns, filters)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = engine.apply_filters(query, columns, filters)
         assert "unknown" not in str(result)
+
+    def test_unset_strict_mode_warns_and_skips_unknown(self, columns):
+        engine = FilterEngine()
+        query = select(FilterTestModel)
+        filters = [Filter(field="unknown", operator=FilterOperator.EQ, value="test")]
+        with pytest.warns(FutureWarning, match="unknown filter field") as record:
+            result = engine.apply_filters(query, columns, filters)
+        assert "unknown" not in str(result)
+        # The client-supplied name must not end up in the warning registry key.
+        assert "'unknown'" not in str(record[0].message)
+
+    def test_unset_strict_mode_warns_for_unknown_or_group_field(self, columns):
+        engine = FilterEngine()
+        query = select(FilterTestModel)
+        groups = [
+            OrFilterGroup(
+                filters=[Filter(field="unknown", operator=FilterOperator.CONTAINS, value="x")]
+            )
+        ]
+        with pytest.warns(FutureWarning, match="unknown search field"):
+            engine.apply_or_filter_groups(query, columns, groups)
+
+    @pytest.mark.parametrize("backend", ["tsvector", "trigram"])
+    def test_optimized_search_handles_unknown_field(self, columns, backend):
+        query = select(FilterTestModel)
+        groups = [
+            OrFilterGroup(
+                filters=[
+                    Filter(field="name", operator=FilterOperator.CONTAINS, value="x"),
+                    Filter(field="unknown", operator=FilterOperator.CONTAINS, value="x"),
+                ]
+            )
+        ]
+        with pytest.warns(FutureWarning, match="unknown search field"):
+            FilterEngine().apply_search_optimized(query, columns, groups, backend)
+
+        from fastapi import HTTPException
+
+        with pytest.raises(HTTPException) as exc_info:
+            FilterEngine(strict_mode=True).apply_search_optimized(query, columns, groups, backend)
+        assert exc_info.value.status_code == 400
+        assert "unknown" in exc_info.value.detail
 
 
 class TestModuleFunctions:

@@ -124,8 +124,9 @@ def test_non_strict_mode_unknown_filter_field(session):
 
     client = TestClient(app)
 
-    # Unknown field should be silently ignored in non-strict mode
-    response = client.get("/heroes/?field=unknown_field&operator=eq&value=test")
+    # Unknown field is ignored when strict_mode is not configured, with a warning
+    with pytest.warns(FutureWarning, match="unknown filter field"):
+        response = client.get("/heroes/?field=unknown_field&operator=eq&value=test")
     assert response.status_code == 200
     # Should return all heroes since filter is ignored
     assert len(response.json()["data"]) == 3
@@ -149,8 +150,9 @@ def test_non_strict_mode_unknown_sort_field(session):
 
     client = TestClient(app)
 
-    # Unknown sort field should be silently ignored in non-strict mode
-    response = client.get("/heroes/?sort_by=unknown_field&order=asc")
+    # Unknown sort field is ignored when strict_mode is not configured, with a warning
+    with pytest.warns(FutureWarning, match="unknown sort field"):
+        response = client.get("/heroes/?sort_by=unknown_field&order=asc")
     assert response.status_code == 200
     assert len(response.json()["data"]) == 3
 

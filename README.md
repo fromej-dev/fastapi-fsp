@@ -534,13 +534,21 @@ config = FSPConfig(denied_fields=DEFAULT_DENIED_FIELDS | {"api_key", "token", "s
 
 ### Strict Mode
 
-When `strict_mode=True`, FSPManager raises HTTP 400 errors for unknown filter/sort fields:
+`strict_mode` decides what happens to a filter, search or sort field that matches no column:
+
+| `strict_mode` | Unknown field |
+|---|---|
+| `True` | Rejected with HTTP 400 |
+| `False` | Ignored |
+| not set (default) | Ignored, and a `FutureWarning` is emitted |
 
 ```python
 # With strict_mode=True, this raises HTTP 400:
 # GET /heroes/?field=unknown_field&operator=eq&value=test
 # Error: "Unknown field 'unknown_field'. Available fields: age, id, name, secret_name"
 ```
+
+Ignoring unknown fields means a typo such as `?field=staus&value=active` returns every row instead of an error. **The default will change to strict in 1.0.** Until then, setting `strict_mode` explicitly, to either value, silences the warning.
 <!-- --8<-- [end:configuration] -->
 
 ## Convenience Methods

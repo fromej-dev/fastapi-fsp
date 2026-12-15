@@ -42,7 +42,9 @@ class FSPConfig:
         max_per_page: Maximum allowed items per page (default: 100)
         default_per_page: Default items per page when not specified (default: 10)
         default_page: Default page number when not specified (default: 1)
-        strict_mode: If True, raise errors for unknown fields (default: False)
+        strict_mode: True rejects unknown filter, search and sort fields with HTTP 400;
+            False ignores them. None (default) ignores them and emits a
+            FutureWarning, because the default becomes True in 1.0.
         allow_deep_pagination: If True, allow pagination to any page (default: True)
         max_page: Maximum allowed page number, None for unlimited (default: None)
         min_per_page: Minimum allowed items per page (default: 1)
@@ -77,7 +79,7 @@ class FSPConfig:
     min_per_page: int = 1
 
     # Validation settings
-    strict_mode: bool = False
+    strict_mode: Optional[bool] = None
 
     # Deep pagination settings
     allow_deep_pagination: bool = True

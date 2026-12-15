@@ -1,5 +1,6 @@
 import asyncio
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.testclient import TestClient
@@ -155,7 +156,8 @@ def test_async_full_operator_coverage(async_engine: AsyncEngine, client_async: T
     ) == {"Rusty-Man"}
 
     # sort invalid column ignored
-    js = client.get("/heroes_async/?sort_by=unknown&order=asc").json()
+    with pytest.warns(FutureWarning, match="unknown sort field"):
+        js = client.get("/heroes_async/?sort_by=unknown&order=asc").json()
     assert js["meta"]["sort"] is not None  # request reflected
 
     # malformed between should not filter out anything
@@ -166,10 +168,11 @@ def test_async_full_operator_coverage(async_engine: AsyncEngine, client_async: T
     assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
 
     # unknown field filter ignored
-    names = [
-        h["name"]
-        for h in client.get("/heroes_async/?field=unknown&operator=eq&value=x").json()["data"]
-    ]
+    with pytest.warns(FutureWarning, match="unknown filter field"):
+        names = [
+            h["name"]
+            for h in client.get("/heroes_async/?field=unknown&operator=eq&value=x").json()["data"]
+        ]
     assert set(names) == {"Deadpond", "Rusty-Man", "ALPHA", "beta"}
 
     # pagination validation errors (422) and mismatched filter params (400)

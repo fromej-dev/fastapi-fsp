@@ -1,6 +1,7 @@
 """Filter engine with strategy pattern for operator handling."""
 
 import re
+import warnings
 from datetime import date, datetime, time
 from typing import Any, Callable, Dict, List, Optional
 
@@ -25,6 +26,41 @@ from fastapi_fsp.models import Filter, FilterOperator, OrFilterGroup
 
 # Type alias for filter strategy functions
 FilterStrategyFn = Callable[[ColumnElement[Any], str, Optional[type]], Optional[Any]]
+
+
+UNKNOWN_FIELD_WARNING = (
+    "fastapi-fsp ignored an unknown {kind} field. In fastapi-fsp 1.0 unknown fields "
+    "will be rejected with HTTP 400 by default. Set strict_mode=True to opt in now, "
+    "or strict_mode=False to keep ignoring them and silence this warning."
+)
+
+
+def handle_unknown_field(
+    strict_mode: Optional[bool],
+    kind: str,
+    field_name: str,
+    available: Any,
+) -> None:
+    """
+    React to a field name that matches no column.
+
+    ``strict_mode=True`` raises HTTP 400. ``None`` (not configured) skips the field
+    and emits a ``FutureWarning``, because the default becomes strict in 1.0.
+    ``False`` skips the field silently.
+
+    The warning text never contains the field name: it comes from the client, and
+    Python's warning registry keeps one entry per distinct message.
+    """
+    if strict_mode:
+        label = "sort field" if kind == "sort" else "field"
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Unknown {label} '{field_name}'. Available fields: {', '.join(sorted(available))}"
+            ),
+        )
+    if strict_mode is None:
+        warnings.warn(UNKNOWN_FIELD_WARNING.format(kind=kind), FutureWarning, stacklevel=2)
 
 
 def _coerce_value(column: ColumnElement[Any], raw: str, pytype: Optional[type] = None) -> Any:
@@ -321,12 +357,13 @@ class FilterEngine:
     Custom strategies can be registered to extend or override operators.
     """
 
-    def __init__(self, strict_mode: bool = False):
+    def __init__(self, strict_mode: Optional[bool] = None):
         """
         Initialize FilterEngine.
 
         Args:
-            strict_mode: If True, raise errors for unknown fields
+            strict_mode: True raises HTTP 400 for unknown fields, False skips them,
+                None (default) skips them with a FutureWarning
         """
         self.strict_mode = strict_mode
         self.search_backend: str = "ilike"
@@ -439,12 +476,7 @@ class FilterEngine:
                 column = self.get_entity_attribute(query, f.field)
 
             if column is None:
-                if self.strict_mode:
-                    available = ", ".join(sorted(columns_map.keys()))
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=f"Unknown field '{f.field}'. Available fields: {available}",
-                    )
+                handle_unknown_field(self.strict_mode, "filter", f.field, columns_map.keys())
                 continue
 
             pytype = self.get_column_type(column)
@@ -492,12 +524,7 @@ class FilterEngine:
                     column = self.get_entity_attribute(query, f.field)
 
                 if column is None:
-                    if self.strict_mode:
-                        available = ", ".join(sorted(columns_map.keys()))
-                        raise HTTPException(
-                            status_code=status.HTTP_400_BAD_REQUEST,
-                            detail=f"Unknown field '{f.field}'. Available fields: {available}",
-                        )
+                    handle_unknown_field(self.strict_mode, "search", f.field, columns_map.keys())
                     continue
 
                 pytype = self.get_column_type(column)
@@ -530,8 +557,10 @@ class FilterEngine:
             col = columns_map.get(f.field)
             if col is None:
                 col = self.get_entity_attribute(query, f.field)
-            if col is not None:
-                columns.append(col)
+            if col is None:
+                handle_unknown_field(self.strict_mode, "search", f.field, columns_map.keys())
+                continue
+            columns.append(col)
         return columns
 
     def apply_search_optimized(
